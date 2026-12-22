@@ -7,33 +7,25 @@ struct AppLockOverlayView: View {
     var body: some View {
         ZStack {
             DotMatrixBackgroundView(settings: settings)
-            Color.black.opacity(0.45).ignoresSafeArea()
+            Color.black.opacity(0.38).ignoresSafeArea()
 
             VStack(spacing: 24) {
-                ZStack {
-                    Circle()
-                        .fill(settings.accentColor.opacity(0.20))
-                        .frame(width: 84, height: 84)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
-                        )
-
-                    Image(systemName: authManager.biometrySystemImage)
-                        .font(.system(size: 36, weight: .light))
-                        .foregroundStyle(Color.white)
-                }
+                Image("AntigravityLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 64, height: 64)
+                    .shadow(color: Color.black.opacity(0.45), radius: 14, x: 0, y: 8)
 
                 VStack(spacing: 8) {
-                    Text("Antigravity Glass Locked")
-                        .font(.system(size: 22, weight: .semibold, design: settings.fontDesign))
+                    Text("Antigravity Glass")
+                        .font(.system(size: 22, weight: .bold, design: settings.fontDesign))
                         .foregroundStyle(.white)
 
-                    Text("Authenticate with \(authManager.biometryDisplayName) to resume your remote workspace.")
+                    Text("Authenticate with \(authManager.biometryDisplayName) to resume your workspace.")
                         .font(.system(size: 14, design: settings.fontDesign))
                         .foregroundStyle(Color.white.opacity(0.68))
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 18)
                 }
 
                 if let error = authManager.lastErrorMessage {
@@ -41,7 +33,7 @@ struct AppLockOverlayView: View {
                         .font(.system(size: 12, weight: .medium, design: settings.fontDesign))
                         .foregroundStyle(Color.red.opacity(0.92))
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, 20)
                 }
 
                 Button {

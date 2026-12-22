@@ -1,9 +1,9 @@
 import Foundation
 
 enum NavigationTab: String, Identifiable, CaseIterable, Sendable {
-    case home
+    case chat
     case agents
-    case terminal
+    case remote
     case customizer
     case settings
 
@@ -11,12 +11,12 @@ enum NavigationTab: String, Identifiable, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .home:
-            return "Home"
+        case .chat:
+            return "Chat"
         case .agents:
             return "Agents"
-        case .terminal:
-            return "Terminal"
+        case .remote:
+            return "Remote"
         case .customizer:
             return "Style"
         case .settings:
@@ -26,12 +26,12 @@ enum NavigationTab: String, Identifiable, CaseIterable, Sendable {
 
     var systemImage: String {
         switch self {
-        case .home:
-            return "house.fill"
+        case .chat:
+            return "bubble.left.and.text.bubble.right.fill"
         case .agents:
             return "cpu.fill"
-        case .terminal:
-            return "terminal.fill"
+        case .remote:
+            return "macbook.and.iphone"
         case .customizer:
             return "slider.horizontal.3"
         case .settings:

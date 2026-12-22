@@ -4,24 +4,25 @@ struct SettingsSheet: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var authManager: AuthLockManager
     @ObservedObject var webController: WebViewController
+    let onOpenRemote: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     @State private var showClearCacheConfirm: Bool = false
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
     }
 
     private var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2"
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
+                    accountSection
                     securitySection
-                    sessionSection
                     aboutCreditsSection
                 }
                 .padding(.horizontal, 18)
@@ -40,11 +41,11 @@ struct SettingsSheet: View {
                 }
             }
             .confirmationDialog(
-                "Clear cached cookies, storage, and reload Antigravity Remote?",
+                "Reset session, clear cached cookies, and sign in again?",
                 isPresented: $showClearCacheConfirm,
                 titleVisibility: .visible
             ) {
-                Button("Clear Cache & Reload", role: .destructive) {
+                Button("Clear Cache / Reset Session", role: .destructive) {
                     HapticManager.notification(.warning, enabled: settings.hapticsEnabled)
                     webController.clearCacheAndReload()
                     dismiss()
@@ -56,6 +57,87 @@ struct SettingsSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(.ultraThinMaterial)
         .preferredColorScheme(.dark)
+    }
+
+    private var accountSection: some View {
+        sectionCard(title: "Antigravity Account & Session", systemImage: "person.crop.circle.fill") {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(webController.isSignedIn ? Color.green.opacity(0.90) : Color.orange.opacity(0.90))
+                    .frame(width: 9, height: 9)
+                Text(webController.isSignedIn ? "Connected to Antigravity Remote" : "Sign In Required")
+                    .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
+                    .foregroundStyle(.white)
+                Spacer()
+            }
+
+            Divider().overlay(Color.white.opacity(0.10))
+
+            Button {
+                HapticManager.impact(.light, enabled: settings.hapticsEnabled)
+                dismiss()
+                if webController.isSignedIn {
+                    onOpenRemote()
+                } else {
+                    webController.openSignIn()
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: webController.isSignedIn ? "macbook.and.iphone" : "person.badge.key.fill")
+                        .foregroundStyle(settings.accentHighlightColor)
+                        .frame(width: 22)
+                    Text(webController.isSignedIn ? "Open Remote Portal" : "Sign in with Google")
+                        .font(.system(size: 15, weight: .medium, design: settings.fontDesign))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Divider().overlay(Color.white.opacity(0.10))
+
+            Button {
+                HapticManager.impact(.light, enabled: settings.hapticsEnabled)
+                webController.reload()
+                webController.showToast("Reloading & syncing…")
+                dismiss()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.clockwise")
+                        .foregroundStyle(settings.accentHighlightColor)
+                        .frame(width: 22)
+                    Text("Reload & Sync Session")
+                        .font(.system(size: 15, weight: .medium, design: settings.fontDesign))
+                        .foregroundStyle(.white)
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Divider().overlay(Color.white.opacity(0.10))
+
+            Button {
+                HapticManager.impact(.medium, enabled: settings.hapticsEnabled)
+                showClearCacheConfirm = true
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "trash.fill")
+                        .foregroundStyle(Color.red.opacity(0.90))
+                        .frame(width: 22)
+                    Text("Clear Cache / Reload Session")
+                        .font(.system(size: 15, weight: .medium, design: settings.fontDesign))
+                        .foregroundStyle(Color.red.opacity(0.92))
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private var securitySection: some View {
@@ -101,81 +183,29 @@ struct SettingsSheet: View {
         }
     }
 
-    private var sessionSection: some View {
-        sectionCard(title: "Workspace Session", systemImage: "arrow.triangle.2.circlepath") {
-            Button {
-                HapticManager.impact(.light, enabled: settings.hapticsEnabled)
-                webController.reload()
-                dismiss()
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.clockwise")
-                        .foregroundStyle(settings.accentHighlightColor)
-                        .frame(width: 22)
-                    Text("Reload Session")
-                        .font(.system(size: 15, weight: .medium, design: settings.fontDesign))
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.35))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Divider().overlay(Color.white.opacity(0.10))
-
-            Button {
-                HapticManager.impact(.medium, enabled: settings.hapticsEnabled)
-                showClearCacheConfirm = true
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "trash.fill")
-                        .foregroundStyle(Color.red.opacity(0.90))
-                        .frame(width: 22)
-                    Text("Clear Cache / Reload Session")
-                        .font(.system(size: 15, weight: .medium, design: settings.fontDesign))
-                        .foregroundStyle(Color.red.opacity(0.92))
-                    Spacer()
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
     private var aboutCreditsSection: some View {
         sectionCard(title: "About & Credits", systemImage: "info.circle.fill") {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 0.063, green: 0.204, blue: 0.651),
-                                    Color(red: 0.259, green: 0.522, blue: 0.957)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 48, height: 48)
+                        .fill(Color(red: 0.055, green: 0.067, blue: 0.086))
+                        .frame(width: 50, height: 50)
                         .overlay(
-                            Image(systemName: "atom")
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(.white)
+                            Image("AntigravityLogo")
+                                .resizable()
+                                .scaledToFit()
+                                .padding(8)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                                .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.75)
                         )
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Antigravity Glass")
                             .font(.system(size: 17, weight: .bold, design: settings.fontDesign))
                             .foregroundStyle(.white)
-                        Text("Unofficial iOS Wrapper")
+                        Text("Unofficial Native iOS App")
                             .font(.system(size: 12, weight: .medium, design: settings.fontDesign))
                             .foregroundStyle(Color.white.opacity(0.65))
                     }
@@ -247,7 +277,7 @@ struct SettingsSheet: View {
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color(red: 0.043, green: 0.059, blue: 0.078).opacity(0.52))
+                    .fill(Color(red: 0.043, green: 0.059, blue: 0.078).opacity(0.56))
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)

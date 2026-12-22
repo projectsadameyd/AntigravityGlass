@@ -5,52 +5,136 @@ struct ContentView: View {
     @ObservedObject var authManager: AuthLockManager
     @StateObject private var webController = WebViewController()
 
-    @State private var selectedTab: NavigationTab = .home
+    @State private var selectedTab: NavigationTab = .chat
+    @State private var showConversationsDrawer: Bool = false
     @State private var showCustomizerSheet: Bool = false
     @State private var showSettingsSheet: Bool = false
+    @FocusState private var isComposerFocused: Bool
+
+    private var showNativeShell: Bool {
+        selectedTab != .remote && !webController.showSignInOverlay
+    }
 
     var body: some View {
         ZStack {
-            // Native GPU-efficient animated micro-dot cloud background
-            DotMatrixBackgroundView(settings: settings)
-
-            // Main WKWebView wrapping https://antigravity.google.com/remote
+            // Persistent background sync engine (stays mounted across tabs so login & streams stay live)
             AntigravityWebView(controller: webController, settings: settings)
                 .ignoresSafeArea(edges: .bottom)
+                .opacity(showNativeShell ? 0.01 : 1.0)
+                .allowsHitTesting(!showNativeShell)
 
-            // Connection error recovery overlay (if initial load or network fails)
-            if let errorMessage = webController.connectionError {
-                connectionErrorCard(message: errorMessage)
+            // Native sculpted micro-dot cumulus cloud canvas
+            if showNativeShell {
+                DotMatrixBackgroundView(settings: settings)
+            } else if selectedTab == .remote {
+                DotMatrixBackgroundView(settings: settings)
+                    .zIndex(-1)
             }
 
-            // Floating header & bottom Liquid Glass navigation bar
-            VStack(spacing: 0) {
-                topOverlayBar
-
-                if let toast = webController.statusToast {
-                    statusToastBanner(toast)
-                        .padding(.top, 8)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+            // Active native screen (100% SwiftUI — zero browser chrome)
+            if showNativeShell {
+                Group {
+                    switch selectedTab {
+                    case .chat:
+                        NativeChatView(
+                            settings: settings,
+                            webController: webController,
+                            isComposerFocused: $isComposerFocused,
+                            onOpenDrawer: { showConversationsDrawer = true },
+                            onOpenRemote: { selectedTab = .remote }
+                        )
+                    case .agents:
+                        AgentsDashboardView(
+                            settings: settings,
+                            webController: webController,
+                            onOpenChat: { selectedTab = .chat },
+                            onOpenRemote: { selectedTab = .remote }
+                        )
+                    default:
+                        EmptyView()
+                    }
                 }
-
-                Spacer()
-
-                FloatingNavigationBar(
-                    settings: settings,
-                    selectedTab: $selectedTab,
-                    onTap: handleTabTap(_:)
-                )
-                .padding(.bottom, 10)
+                .transition(.opacity)
             }
-            .animation(.spring(response: 0.34, dampingFraction: 0.82), value: webController.statusToast)
+
+            // Remote Portal native floating header pill (when inspecting the full workspace)
+            if selectedTab == .remote && !webController.showSignInOverlay {
+                VStack {
+                    remotePortalHeader
+                    Spacer()
+                }
+            }
+
+            // Clean Sign-In modal header overlay when authenticating with Google
+            if webController.showSignInOverlay {
+                VStack {
+                    signInOverlayHeader
+                    Spacer()
+                }
+                .zIndex(6)
+            }
+
+            // Status toast pill
+            if let toast = webController.statusToast {
+                VStack {
+                    Text(toast)
+                        .font(.system(size: 12, weight: .medium, design: settings.fontDesign))
+                        .foregroundStyle(Color.white.opacity(0.95))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .liquidGlass(
+                            tint: settings.accentColor,
+                            intensity: settings.glassIntensity,
+                            in: Capsule(),
+                            interactive: false
+                        )
+                        .padding(.top, 56)
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(8)
+                .allowsHitTesting(false)
+            }
+
+            // Floating bottom Liquid Glass capsule bar (auto-hides while typing in chat)
+            if !webController.showSignInOverlay && !(selectedTab == .chat && isComposerFocused) {
+                VStack {
+                    Spacer()
+                    FloatingNavigationBar(
+                        settings: settings,
+                        selectedTab: $selectedTab,
+                        onTap: handleTabTap(_:)
+                    )
+                    .padding(.bottom, 10)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .zIndex(5)
+            }
 
             // Face ID / Passcode App Lock Overlay
             if authManager.isLocked {
                 AppLockOverlayView(settings: settings, authManager: authManager)
-                    .zIndex(10)
+                    .zIndex(12)
             }
         }
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: selectedTab)
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: isComposerFocused)
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: webController.statusToast)
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showConversationsDrawer) {
+            ConversationsDrawerSheet(
+                settings: settings,
+                webController: webController,
+                onSelectConversation: { summary in
+                    webController.selectConversation(summary)
+                    selectedTab = .chat
+                },
+                onNewChat: {
+                    webController.startNewChat()
+                    selectedTab = .chat
+                }
+            )
+        }
         .sheet(isPresented: $showCustomizerSheet) {
             CustomizerSheet(settings: settings) {
                 webController.updateInjectedTheme(settings: settings)
@@ -60,115 +144,44 @@ struct ContentView: View {
             SettingsSheet(
                 settings: settings,
                 authManager: authManager,
-                webController: webController
+                webController: webController,
+                onOpenRemote: { selectedTab = .remote }
             )
         }
     }
 
-    private var topOverlayBar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                if webController.canGoBack {
-                    Button {
-                        HapticManager.impact(.light, enabled: settings.hapticsEnabled)
-                        webController.goBack()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .liquidGlass(
-                                tint: settings.accentColor,
-                                intensity: settings.glassIntensity,
-                                in: Circle(),
-                                interactive: true
-                            )
-                    }
-                    .accessibilityLabel("Go Back")
-                }
-
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(webController.isLoading ? settings.accentHighlightColor : Color.green.opacity(0.88))
-                        .frame(width: 7, height: 7)
-                    Text("Antigravity")
-                        .font(.system(size: 13, weight: .semibold, design: settings.fontDesign))
-                        .foregroundStyle(Color.white.opacity(0.92))
-                }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .liquidGlass(
-                    tint: settings.accentColor,
-                    intensity: settings.glassIntensity,
-                    in: Capsule(),
-                    interactive: false
-                )
-
-                Spacer()
-
-                ModelSelectorPill(settings: settings) { model in
-                    webController.applyModelSelection(model)
-                }
+    private var remotePortalHeader: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image("AntigravityLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
+                Text("Remote Portal")
+                    .font(.system(size: 13, weight: .semibold, design: settings.fontDesign))
+                    .foregroundStyle(.white)
             }
-            .padding(.horizontal, 14)
-
-            if webController.isLoading && webController.estimatedProgress < 0.99 {
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.white.opacity(0.08))
-                        Capsule()
-                            .fill(settings.accentHighlightColor)
-                            .frame(width: max(18, proxy.size.width * webController.estimatedProgress))
-                            .animation(.easeOut(duration: 0.2), value: webController.estimatedProgress)
-                    }
-                }
-                .frame(height: 2.5)
-                .padding(.horizontal, 18)
-            }
-        }
-        .padding(.top, 6)
-    }
-
-    private func statusToastBanner(_ message: String) -> some View {
-        Text(message)
-            .font(.system(size: 12, weight: .medium, design: settings.fontDesign))
-            .foregroundStyle(Color.white.opacity(0.94))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .liquidGlass(
                 tint: settings.accentColor,
                 intensity: settings.glassIntensity,
                 in: Capsule(),
                 interactive: false
             )
-    }
 
-    private func connectionErrorCard(message: String) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 32, weight: .light))
-                .foregroundStyle(settings.accentHighlightColor)
-
-            VStack(spacing: 6) {
-                Text("Unable to Reach Antigravity")
-                    .font(.system(size: 18, weight: .semibold, design: settings.fontDesign))
-                    .foregroundStyle(.white)
-                Text(message)
-                    .font(.system(size: 13, design: settings.fontDesign))
-                    .foregroundStyle(Color.white.opacity(0.68))
-                    .multilineTextAlignment(.center)
-            }
+            Spacer()
 
             Button {
-                HapticManager.impact(.medium, enabled: settings.hapticsEnabled)
-                webController.reload()
+                HapticManager.impact(.light, enabled: settings.hapticsEnabled)
+                webController.syncNow()
+                selectedTab = .chat
             } label: {
-                Label("Retry Connection", systemImage: "arrow.clockwise")
-                    .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
+                Label("Sync to Chat", systemImage: "bubble.left.and.text.bubble.right.fill")
+                    .font(.system(size: 12, weight: .semibold, design: settings.fontDesign))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                     .liquidGlass(
                         tint: settings.accentColor,
                         intensity: settings.glassIntensity,
@@ -176,28 +189,74 @@ struct ContentView: View {
                         interactive: true
                     )
             }
+            .buttonStyle(.plain)
+
+            Button {
+                HapticManager.impact(.light, enabled: settings.hapticsEnabled)
+                webController.reload()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .liquidGlass(
+                        tint: settings.accentColor,
+                        intensity: settings.glassIntensity,
+                        in: Circle(),
+                        interactive: true
+                    )
+            }
+            .accessibilityLabel("Reload Remote Portal")
         }
-        .padding(24)
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+    }
+
+    private var signInOverlayHeader: some View {
+        HStack {
+            HStack(spacing: 8) {
+                Image("AntigravityLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
+                Text("Sign in to Antigravity")
+                    .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
+                    .foregroundStyle(.white)
+            }
+
+            Spacer()
+
+            Button("Done") {
+                HapticManager.impact(.light, enabled: settings.hapticsEnabled)
+                webController.showSignInOverlay = false
+                webController.syncNow()
+            }
+            .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
+            .foregroundStyle(settings.accentHighlightColor)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .liquidGlass(
             tint: settings.accentColor,
-            intensity: settings.glassIntensity,
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous),
-            interactive: false
+            intensity: max(0.85, settings.glassIntensity),
+            in: Capsule(),
+            interactive: true
         )
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
     }
 
     private func handleTabTap(_ tab: NavigationTab) {
         switch tab {
-        case .home:
-            selectedTab = .home
-            webController.loadHome()
+        case .chat:
+            selectedTab = .chat
+            webController.syncNow()
         case .agents:
             selectedTab = .agents
-            webController.jumpToAgents()
-        case .terminal:
-            selectedTab = .terminal
-            webController.toggleTerminal()
+            webController.syncNow()
+        case .remote:
+            isComposerFocused = false
+            selectedTab = .remote
         case .customizer:
             showCustomizerSheet = true
         case .settings:

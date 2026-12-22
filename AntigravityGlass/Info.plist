@@ -32,6 +32,8 @@
 	<string>Antigravity Glass uses the microphone for voice dictation and WebRTC audio inside Antigravity Remote.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Antigravity Glass accesses your photo library so you can attach images and screenshots to agents.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Antigravity Glass uses on-device speech recognition for native voice dictation in chat.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -11,6 +11,10 @@ struct AntigravityWebView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        if let existing = controller.webView {
+            return existing
+        }
+
         let userContentController = WKUserContentController()
         let bootstrapSource = WebInjectionScripts.bootstrapScript(settings: settings)
         let script = WKUserScript(
@@ -38,33 +42,25 @@ struct AntigravityWebView: UIViewRepresentable {
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.customUserAgent = WebViewController.safariUserAgent
-        webView.allowsBackForwardNavigationGestures = true
-        webView.allowsLinkPreview = true
+        webView.allowsBackForwardNavigationGestures = false
+        webView.allowsLinkPreview = false
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
 
-        // Keep WKWebView backing layers transparent so the animated micro-dot Canvas shows through
+        // Keep backing transparent so sculpted micro-dot clouds shine through Remote view
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .automatic
-        webView.scrollView.alwaysBounceVertical = true
-        webView.scrollView.indicatorStyle = .white
+        webView.scrollView.showsVerticalScrollIndicator = false
+        webView.scrollView.showsHorizontalScrollIndicator = false
+        webView.scrollView.bouncesZoom = false
+        webView.scrollView.minimumZoomScale = 1.0
+        webView.scrollView.maximumZoomScale = 1.0
+        webView.scrollView.delegate = context.coordinator
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.scrollView.contentInset = UIEdgeInsets(top: 56, left: 0, bottom: 92, right: 0)
 
-        // Extra bottom inset clearance so web composers and buttons stay clear of the floating capsule bar
-        webView.scrollView.contentInset = UIEdgeInsets(top: 52, left: 0, bottom: 92, right: 0)
-        webView.scrollView.scrollIndicatorInsets = UIEdgeInsets(top: 52, left: 0, bottom: 92, right: 0)
-
-        let refreshControl = UIRefreshControl()
-        refreshControl.tintColor = UIColor.white.withAlphaComponent(0.75)
-        refreshControl.addTarget(
-            context.coordinator,
-            action: #selector(Coordinator.handlePullToRefresh(_:)),
-            for: .valueChanged
-        )
-        webView.scrollView.refreshControl = refreshControl
-
-        // Observe loading progress and back-stack state
         context.coordinator.observe(webView)
         controller.webView = webView
         controller.loadHome()
@@ -100,7 +96,7 @@ struct AntigravityWebView: UIViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIScrollViewDelegate {
         var controller: WebViewController
         var settings: AppSettings
 
@@ -138,9 +134,6 @@ struct AntigravityWebView: UIViewRepresentable {
                 let value = wv.isLoading
                 Task { @MainActor [weak self] in
                     self?.controller.isLoading = value
-                    if !value {
-                        wv.scrollView.refreshControl?.endRefreshing()
-                    }
                 }
             }
         }
@@ -156,15 +149,9 @@ struct AntigravityWebView: UIViewRepresentable {
             loadingObservation = nil
         }
 
-        @objc func handlePullToRefresh(_ sender: UIRefreshControl) {
-            Task { @MainActor [weak self] in
-                guard let self else {
-                    sender.endRefreshing()
-                    return
-                }
-                HapticManager.impact(.light, enabled: self.settings.hapticsEnabled)
-                self.controller.reload()
-            }
+        // Disable pinch-to-zoom so the Remote Portal never feels like a browser page
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+            nil
         }
 
         // MARK: - WKScriptMessageHandler
@@ -195,7 +182,7 @@ struct AntigravityWebView: UIViewRepresentable {
                 self.controller.isLoading = false
                 self.controller.connectionError = nil
                 self.controller.updateInjectedTheme(settings: self.settings)
-                webView.scrollView.refreshControl?.endRefreshing()
+                self.controller.syncNow()
             }
         }
 
@@ -204,11 +191,11 @@ struct AntigravityWebView: UIViewRepresentable {
             didFailProvisionalNavigation navigation: WKNavigation!,
             withError error: Error
         ) {
-            handleNavigationError(error, in: webView)
+            handleNavigationError(error)
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            handleNavigationError(error, in: webView)
+            handleNavigationError(error)
         }
 
         func webView(
@@ -227,14 +214,12 @@ struct AntigravityWebView: UIViewRepresentable {
                 return
             }
 
-            // Open mailto:, tel:, or custom app deep links externally
             UIApplication.shared.open(url, options: [:], completionHandler: nil)
             decisionHandler(.cancel)
         }
 
-        private func handleNavigationError(_ error: Error, in webView: WKWebView) {
+        private func handleNavigationError(_ error: Error) {
             let nsError = error as NSError
-            // Ignore benign cancellation errors triggered by redirects or fast navigation
             if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
                 return
             }
@@ -245,7 +230,7 @@ struct AntigravityWebView: UIViewRepresentable {
             Task { @MainActor [weak self] in
                 self?.controller.isLoading = false
                 self?.controller.connectionError = error.localizedDescription
-                webView.scrollView.refreshControl?.endRefreshing()
+                self?.controller.connectionState = .offline(error.localizedDescription)
             }
         }
 
@@ -257,7 +242,6 @@ struct AntigravityWebView: UIViewRepresentable {
             for navigationAction: WKNavigationAction,
             windowFeatures: WKWindowFeatures
         ) -> WKWebView? {
-            // Load target="_blank" OAuth popups and links inline inside the main WKWebView
             if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
                 let scheme = (url.scheme ?? "").lowercased()
                 if scheme == "http" || scheme == "https" {
@@ -277,12 +261,7 @@ struct AntigravityWebView: UIViewRepresentable {
             decisionHandler: @escaping (WKPermissionDecision) -> Void
         ) {
             let host = origin.host.lowercased()
-            let isTrustedGoogleOrigin =
-                host == "antigravity.google.com" ||
-                host.hasSuffix(".google.com") ||
-                host.hasSuffix(".googleusercontent.com")
-
-            if isTrustedGoogleOrigin {
+            if host == "antigravity.google.com" || host.hasSuffix(".google.com") || host.hasSuffix(".googleusercontent.com") {
                 decisionHandler(.grant)
             } else {
                 decisionHandler(.prompt)
@@ -295,7 +274,7 @@ struct AntigravityWebView: UIViewRepresentable {
             initiatedByFrame frame: WKFrameInfo,
             completionHandler: @escaping () -> Void
         ) {
-            let alert = UIAlertController(title: "Antigravity Remote", message: message, preferredStyle: .alert)
+            let alert = UIAlertController(title: "Antigravity", message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
             presentAlert(alert)
         }
@@ -306,7 +285,7 @@ struct AntigravityWebView: UIViewRepresentable {
             initiatedByFrame frame: WKFrameInfo,
             completionHandler: @escaping (Bool) -> Void
         ) {
-            let alert = UIAlertController(title: "Antigravity Remote", message: message, preferredStyle: .alert)
+            let alert = UIAlertController(title: "Antigravity", message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
             alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
             presentAlert(alert)
@@ -319,10 +298,8 @@ struct AntigravityWebView: UIViewRepresentable {
             initiatedByFrame frame: WKFrameInfo,
             completionHandler: @escaping (String?) -> Void
         ) {
-            let alert = UIAlertController(title: "Antigravity Remote", message: prompt, preferredStyle: .alert)
-            alert.addTextField { textField in
-                textField.text = defaultText
-            }
+            let alert = UIAlertController(title: "Antigravity", message: prompt, preferredStyle: .alert)
+            alert.addTextField { $0.text = defaultText }
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
             alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
                 completionHandler(alert.textFields?.first?.text)

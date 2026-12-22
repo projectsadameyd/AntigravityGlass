@@ -115,16 +115,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish unsigned IPA to GitHub Release v1.0.0
+      - name: Publish unsigned IPA to GitHub Release v2.0.0
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 AntigravityGlass.ipa --clobber
+          if gh release view v2.0.0 >/dev/null 2>&1; then
+            gh release upload v2.0.0 AntigravityGlass.ipa --clobber
           else
-            gh release create v1.0.0 AntigravityGlass.ipa \
-              --title "Antigravity Glass v1.0.0 (Unsigned IPA)" \
-              --notes "Unsigned sideloadable iOS .ipa built with GitHub Actions. Install with Sideloadly or SideStore."
+            gh release create v2.0.0 AntigravityGlass.ipa \
+              --title "Antigravity Glass v2.0.0 — Native iOS Liquid Glass IPA" \
+              --notes "Native iOS 26 SwiftUI app with official Antigravity branding, custom chat UI, sculpted animated micro-dot cumulus clouds, voice dictation, and live Antigravity Remote sync. Unsigned sideloadable .ipa for Sideloadly or SideStore."
           fi

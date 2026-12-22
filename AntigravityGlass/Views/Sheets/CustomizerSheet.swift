@@ -42,7 +42,7 @@ struct CustomizerSheet: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
             }
-            .navigationTitle("Customizer")
+            .navigationTitle("Style")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -67,17 +67,15 @@ struct CustomizerSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
             HStack(spacing: 12) {
-                Circle()
-                    .fill(settings.accentColor.opacity(0.28))
-                    .frame(width: 38, height: 38)
-                    .overlay(
-                        Image(systemName: settings.selectedModel.systemImage)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(settings.accentHighlightColor)
-                    )
+                Image("AntigravityLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 30, height: 30)
+                    .padding(5)
+                    .background(Circle().fill(Color.white.opacity(0.08)))
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Liquid Glass Preview")
+                    Text("Antigravity Glass")
                         .font(.system(size: 15, weight: .semibold, design: settings.fontDesign))
                         .foregroundStyle(.white)
                     Text("\(settings.backgroundStyle.title) · \(settings.accentTheme.title)")
@@ -96,7 +94,7 @@ struct CustomizerSheet: View {
             )
             .padding(14)
         }
-        .frame(height: 112)
+        .frame(height: 122)
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
@@ -104,13 +102,13 @@ struct CustomizerSheet: View {
     }
 
     private var backgroundSection: some View {
-        sectionCard(title: "Animated Background", systemImage: "sparkles.tv") {
+        sectionCard(title: "Micro-Dot Cloud Sky", systemImage: "cloud.fill") {
             Toggle(isOn: $settings.dotCloudsEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Animated Dot-Matrix Clouds")
+                    Text("Animated Micro-Dot Clouds")
                         .font(.system(size: 15, weight: .medium, design: settings.fontDesign))
                         .foregroundStyle(.white)
-                    Text("Subtle drifting halftone dots behind chat")
+                    Text("Sculpted drifting cumulus dots behind chat")
                         .font(.system(size: 12, design: settings.fontDesign))
                         .foregroundStyle(Color.white.opacity(0.58))
                 }
@@ -119,6 +117,24 @@ struct CustomizerSheet: View {
             .onChange(of: settings.dotCloudsEnabled) { _, _ in
                 HapticManager.selection(enabled: settings.hapticsEnabled)
                 onThemeChanged()
+            }
+
+            Divider().overlay(Color.white.opacity(0.10))
+
+            Toggle(isOn: $settings.tintCloudsWithAccent) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tint Clouds with Accent")
+                        .font(.system(size: 15, weight: .medium, design: settings.fontDesign))
+                        .foregroundStyle(.white)
+                    Text("Off keeps crisp monochrome silver clouds")
+                        .font(.system(size: 12, design: settings.fontDesign))
+                        .foregroundStyle(Color.white.opacity(0.58))
+                }
+            }
+            .tint(settings.accentColor)
+            .disabled(!settings.shouldShowAnimatedCanvas)
+            .onChange(of: settings.tintCloudsWithAccent) { _, _ in
+                HapticManager.selection(enabled: settings.hapticsEnabled)
             }
 
             Divider().overlay(Color.white.opacity(0.10))
@@ -142,35 +158,32 @@ struct CustomizerSheet: View {
 
             Divider().overlay(Color.white.opacity(0.10))
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Dot Opacity")
-                        .font(.system(size: 13, weight: .medium, design: settings.fontDesign))
-                        .foregroundStyle(Color.white.opacity(0.78))
-                    Spacer()
-                    Text("\(Int(round(settings.dotOpacity * 100)))%")
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(settings.accentHighlightColor)
-                }
-                Slider(value: $settings.dotOpacity, in: 0.05...0.90, step: 0.01)
-                    .tint(settings.accentColor)
-                    .disabled(!settings.shouldShowAnimatedCanvas)
-            }
+            sliderRow(
+                label: "Cloud Density",
+                valueText: "\(Int(round(settings.cloudDensity * 100)))%",
+                value: $settings.cloudDensity,
+                range: 0.15...1.0,
+                step: 0.05,
+                disabled: !settings.shouldShowAnimatedCanvas || settings.backgroundStyle != .dotClouds
+            )
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Drift Speed")
-                        .font(.system(size: 13, weight: .medium, design: settings.fontDesign))
-                        .foregroundStyle(Color.white.opacity(0.78))
-                    Spacer()
-                    Text(String(format: "%.1fx", settings.driftSpeed))
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(settings.accentHighlightColor)
-                }
-                Slider(value: $settings.driftSpeed, in: 0.0...2.5, step: 0.1)
-                    .tint(settings.accentColor)
-                    .disabled(!settings.shouldShowAnimatedCanvas)
-            }
+            sliderRow(
+                label: "Dot Opacity",
+                valueText: "\(Int(round(settings.dotOpacity * 100)))%",
+                value: $settings.dotOpacity,
+                range: 0.10...1.0,
+                step: 0.01,
+                disabled: !settings.shouldShowAnimatedCanvas
+            )
+
+            sliderRow(
+                label: "Drift Speed",
+                valueText: String(format: "%.1fx", settings.driftSpeed),
+                value: $settings.driftSpeed,
+                range: 0.0...2.5,
+                step: 0.1,
+                disabled: !settings.shouldShowAnimatedCanvas
+            )
         }
     }
 
@@ -241,22 +254,41 @@ struct CustomizerSheet: View {
 
     private var glassSection: some View {
         sectionCard(title: "Glass Intensity", systemImage: "drop.halffull") {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Floating Bars & Overlays")
-                        .font(.system(size: 13, weight: .medium, design: settings.fontDesign))
-                        .foregroundStyle(Color.white.opacity(0.78))
-                    Spacer()
-                    Text("\(Int(round(settings.glassIntensity * 100)))%")
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(settings.accentHighlightColor)
-                }
-                Slider(value: $settings.glassIntensity, in: 0.15...1.0, step: 0.01)
-                    .tint(settings.accentColor)
-                    .onChange(of: settings.glassIntensity) { _, _ in
-                        onThemeChanged()
-                    }
+            sliderRow(
+                label: "Floating Bars & Bubbles",
+                valueText: "\(Int(round(settings.glassIntensity * 100)))%",
+                value: $settings.glassIntensity,
+                range: 0.15...1.0,
+                step: 0.01,
+                disabled: false
+            )
+            .onChange(of: settings.glassIntensity) { _, _ in
+                onThemeChanged()
             }
+        }
+    }
+
+    private func sliderRow(
+        label: String,
+        valueText: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        step: Double,
+        disabled: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 13, weight: .medium, design: settings.fontDesign))
+                    .foregroundStyle(Color.white.opacity(0.78))
+                Spacer()
+                Text(valueText)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(settings.accentHighlightColor)
+            }
+            Slider(value: value, in: range, step: step)
+                .tint(settings.accentColor)
+                .disabled(disabled)
         }
     }
 
@@ -277,7 +309,7 @@ struct CustomizerSheet: View {
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color(red: 0.043, green: 0.059, blue: 0.078).opacity(0.52))
+                    .fill(Color(red: 0.043, green: 0.059, blue: 0.078).opacity(0.56))
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)

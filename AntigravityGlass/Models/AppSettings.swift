@@ -32,7 +32,7 @@ enum BackgroundPatternStyle: String, Identifiable, CaseIterable, Sendable {
     var systemImage: String {
         switch self {
         case .dotClouds:
-            return "circle.grid.3x3.fill"
+            return "cloud.fill"
         case .terminalGrid:
             return "squareshape.split.3x3"
         case .pureMatteBlack:
@@ -93,7 +93,6 @@ enum AccentTheme: String, Identifiable, CaseIterable, Sendable {
         return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
     }
 
-    /// Brighter highlight variant suitable for thin strokes and readable badges on dark glass.
     var highlightColor: Color {
         switch self {
         case .egyptianBlue:
@@ -163,10 +162,12 @@ enum TypographyStyle: String, Identifiable, CaseIterable, Sendable {
 @MainActor
 final class AppSettings: ObservableObject {
     @AppStorage("ag.dotCloudsEnabled") var dotCloudsEnabled: Bool = true
-    @AppStorage("ag.dotOpacity") var dotOpacity: Double = 0.42
-    @AppStorage("ag.driftSpeed") var driftSpeed: Double = 1.0
+    @AppStorage("ag.dotOpacity") var dotOpacity: Double = 0.62
+    @AppStorage("ag.driftSpeed") var driftSpeed: Double = 0.85
+    @AppStorage("ag.cloudDensity") var cloudDensity: Double = 0.75
+    @AppStorage("ag.tintCloudsWithAccent") var tintCloudsWithAccent: Bool = false
     @AppStorage("ag.backgroundStyle") var backgroundStyleRaw: String = BackgroundPatternStyle.dotClouds.rawValue
-    @AppStorage("ag.accentTheme") var accentThemeRaw: String = AccentTheme.egyptianBlue.rawValue
+    @AppStorage("ag.accentTheme") var accentThemeRaw: String = AccentTheme.googleBlue.rawValue
     @AppStorage("ag.typographyStyle") var typographyStyleRaw: String = TypographyStyle.sfPro.rawValue
     @AppStorage("ag.glassIntensity") var glassIntensity: Double = 0.78
     @AppStorage("ag.selectedModelID") var selectedModelID: String = AIModelOption.gemini25Pro.rawValue
@@ -182,7 +183,7 @@ final class AppSettings: ObservableObject {
     }
 
     var accentTheme: AccentTheme {
-        get { AccentTheme(rawValue: accentThemeRaw) ?? .egyptianBlue }
+        get { AccentTheme(rawValue: accentThemeRaw) ?? .googleBlue }
         set {
             accentThemeRaw = newValue.rawValue
             objectWillChange.send()
@@ -205,17 +206,9 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    var accentColor: Color {
-        accentTheme.color
-    }
-
-    var accentHighlightColor: Color {
-        accentTheme.highlightColor
-    }
-
-    var fontDesign: Font.Design {
-        typographyStyle.fontDesign
-    }
+    var accentColor: Color { accentTheme.color }
+    var accentHighlightColor: Color { accentTheme.highlightColor }
+    var fontDesign: Font.Design { typographyStyle.fontDesign }
 
     var shouldShowAnimatedCanvas: Bool {
         dotCloudsEnabled && backgroundStyle != .pureMatteBlack
@@ -223,10 +216,12 @@ final class AppSettings: ObservableObject {
 
     func resetAppearanceToDefaults() {
         dotCloudsEnabled = true
-        dotOpacity = 0.42
-        driftSpeed = 1.0
+        dotOpacity = 0.62
+        driftSpeed = 0.85
+        cloudDensity = 0.75
+        tintCloudsWithAccent = false
         backgroundStyle = .dotClouds
-        accentTheme = .egyptianBlue
+        accentTheme = .googleBlue
         typographyStyle = .sfPro
         glassIntensity = 0.78
     }
