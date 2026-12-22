@@ -20,16 +20,8 @@ struct ContentView: View {
             // Persistent background sync engine (stays mounted across tabs so login & streams stay live)
             AntigravityWebView(controller: webController, settings: settings)
                 .ignoresSafeArea(edges: .bottom)
-                .opacity(showNativeShell ? 0.01 : 1.0)
+                .opacity(showNativeShell ? 0.005 : 1.0)
                 .allowsHitTesting(!showNativeShell)
-
-            // Native sculpted micro-dot cumulus cloud canvas
-            if showNativeShell {
-                DotMatrixBackgroundView(settings: settings)
-            } else if selectedTab == .remote {
-                DotMatrixBackgroundView(settings: settings)
-                    .zIndex(-1)
-            }
 
             // Active native screen (100% SwiftUI — zero browser chrome)
             if showNativeShell {
@@ -80,6 +72,7 @@ struct ContentView: View {
                     Text(toast)
                         .font(.system(size: 12, weight: .medium, design: settings.fontDesign))
                         .foregroundStyle(Color.white.opacity(0.95))
+                        .lineLimit(1)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .liquidGlass(
@@ -105,7 +98,7 @@ struct ContentView: View {
                         selectedTab: $selectedTab,
                         onTap: handleTabTap(_:)
                     )
-                    .padding(.bottom, 10)
+                    .padding(.bottom, 8)
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .zIndex(5)
@@ -116,6 +109,11 @@ struct ContentView: View {
                 AppLockOverlayView(settings: settings, authManager: authManager)
                     .zIndex(12)
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            DotMatrixBackgroundView(settings: settings)
+                .ignoresSafeArea()
         }
         .animation(.spring(response: 0.30, dampingFraction: 0.84), value: selectedTab)
         .animation(.spring(response: 0.30, dampingFraction: 0.84), value: isComposerFocused)
@@ -160,6 +158,8 @@ struct ContentView: View {
                 Text("Remote Portal")
                     .font(.system(size: 13, weight: .semibold, design: settings.fontDesign))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -177,10 +177,12 @@ struct ContentView: View {
                 webController.syncNow()
                 selectedTab = .chat
             } label: {
-                Label("Sync to Chat", systemImage: "bubble.left.and.text.bubble.right.fill")
-                    .font(.system(size: 12, weight: .semibold, design: settings.fontDesign))
+                Label("Chat", systemImage: "bubble.left.and.text.bubble.right.fill")
+                    .font(.system(size: 13, weight: .semibold, design: settings.fontDesign))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 13)
                     .padding(.vertical, 8)
                     .liquidGlass(
                         tint: settings.accentColor,
@@ -198,7 +200,7 @@ struct ContentView: View {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 36, height: 36)
                     .liquidGlass(
                         tint: settings.accentColor,
                         intensity: settings.glassIntensity,
@@ -208,7 +210,7 @@ struct ContentView: View {
             }
             .accessibilityLabel("Reload Remote Portal")
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.top, 6)
     }
 
@@ -222,6 +224,7 @@ struct ContentView: View {
                 Text("Sign in to Antigravity")
                     .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
             }
 
             Spacer()
@@ -242,7 +245,7 @@ struct ContentView: View {
             in: Capsule(),
             interactive: true
         )
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.top, 6)
     }
 

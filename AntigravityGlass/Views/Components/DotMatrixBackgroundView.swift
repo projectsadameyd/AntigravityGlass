@@ -174,9 +174,9 @@ struct DotMatrixBackgroundView: View {
         } else {
             LinearGradient(
                 colors: [
-                    Color(red: 0.051, green: 0.063, blue: 0.078), // #0D1014
-                    Color(red: 0.063, green: 0.075, blue: 0.094),
-                    Color(red: 0.075, green: 0.086, blue: 0.110)  // #13161C
+                    Color(red: 0.059, green: 0.071, blue: 0.086), // #0F1216
+                    Color(red: 0.071, green: 0.082, blue: 0.102),
+                    Color(red: 0.078, green: 0.094, blue: 0.118)  // #14181E
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -204,7 +204,7 @@ struct DotMatrixBackgroundView: View {
         let density = max(0.0, min(1.0, settings.cloudDensity))
         guard opacity > 0.01, density > 0.01 else { return }
 
-        let gridStep: Double = 5.0
+        let gridStep: Double = 4.5
         let width = Double(size.width)
         let height = Double(size.height)
 
@@ -214,7 +214,7 @@ struct DotMatrixBackgroundView: View {
 
         let activeCount = max(3, Int(round(Double(Self.cloudPresets.count) * (0.35 + density * 0.65))))
         let layerSpeeds: [Double] = [6.5, 11.5, 18.0]
-        let layerBaseOpacity: [Double] = [0.46, 0.72, 1.0]
+        let layerBaseOpacity: [Double] = [0.44, 0.70, 1.0]
 
         for idx in 0..<min(activeCount, Self.cloudPresets.count) {
             let cloud = Self.cloudPresets[idx]
@@ -237,7 +237,7 @@ struct DotMatrixBackgroundView: View {
             guard colStart <= colEnd, rowStart <= rowEnd else { continue }
 
             let layerWeight = layerBaseOpacity[cloud.layer]
-            let dotRadius: CGFloat = cloud.layer == 2 ? 1.05 : (cloud.layer == 1 ? 0.92 : 0.78)
+            let dotRadius: CGFloat = cloud.layer == 2 ? 0.92 : (cloud.layer == 1 ? 0.80 : 0.68)
             let dotDiameter = dotRadius * 2.0
 
             for row in rowStart...rowEnd {

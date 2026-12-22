@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ModelSelectorPill: View {
     @ObservedObject var settings: AppSettings
+    var statusColor: Color = Color.green.opacity(0.90)
     let onSelect: (AIModelOption) -> Void
 
     var body: some View {
@@ -29,32 +30,28 @@ struct ModelSelectorPill: View {
                 }
             }
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: settings.selectedModel.systemImage)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(settings.accentHighlightColor)
+            HStack(spacing: 7) {
+                Image("AntigravityLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
 
                 Text(settings.selectedModel.shortName)
-                    .font(.system(size: 13, weight: .semibold, design: settings.fontDesign))
-                    .foregroundStyle(Color.white.opacity(0.95))
+                    .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
+                    .foregroundStyle(Color.white.opacity(0.96))
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
 
-                Text(settings.selectedModel.badgeText)
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(settings.accentHighlightColor)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule()
-                            .fill(settings.accentColor.opacity(0.24))
-                    )
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 6, height: 6)
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Color.white.opacity(0.55))
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
             .liquidGlass(
                 tint: settings.accentColor,
                 intensity: settings.glassIntensity,
@@ -62,6 +59,7 @@ struct ModelSelectorPill: View {
                 interactive: true
             )
         }
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel("Select AI Model. Current: \(settings.selectedModel.displayName)")
     }
 }

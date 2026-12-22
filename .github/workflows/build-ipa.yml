@@ -52,10 +52,29 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos || true
 
-      - name: Install XcodeGen
+      - name: Install XcodeGen (fast prebuilt binary)
         shell: bash
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
+            TMP_DIR=$(mktemp -d)
+            if curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip" -o "$TMP_DIR/xcodegen.zip"; then
+              unzip -q "$TMP_DIR/xcodegen.zip" -d "$TMP_DIR"
+              if [ -x "$TMP_DIR/xcodegen/bin/xcodegen" ]; then
+                mkdir -p "$HOME/.local/bin"
+                rm -rf "$HOME/.local/xcodegen"
+                cp -R "$TMP_DIR/xcodegen" "$HOME/.local/xcodegen"
+                ln -sf "$HOME/.local/xcodegen/bin/xcodegen" "$HOME/.local/bin/xcodegen"
+                echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+                export PATH="$HOME/.local/bin:$PATH"
+              elif [ -f "$TMP_DIR/xcodegen/install.sh" ]; then
+                (cd "$TMP_DIR/xcodegen" && ./install.sh)
+              fi
+            fi
+            rm -rf "$TMP_DIR"
+          fi
+
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            echo "Falling back to Homebrew install..."
             brew install xcodegen
           fi
           xcodegen --version
@@ -115,16 +134,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish unsigned IPA to GitHub Release v2.0.0
+      - name: Publish unsigned IPA to GitHub Release v2.1.0
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          if gh release view v2.0.0 >/dev/null 2>&1; then
-            gh release upload v2.0.0 AntigravityGlass.ipa --clobber
+          if gh release view v2.1.0 >/dev/null 2>&1; then
+            gh release upload v2.1.0 AntigravityGlass.ipa --clobber
           else
-            gh release create v2.0.0 AntigravityGlass.ipa \
-              --title "Antigravity Glass v2.0.0 — Native iOS Liquid Glass IPA" \
-              --notes "Native iOS 26 SwiftUI app with official Antigravity branding, custom chat UI, sculpted animated micro-dot cumulus clouds, voice dictation, and live Antigravity Remote sync. Unsigned sideloadable .ipa for Sideloadly or SideStore."
+            gh release create v2.1.0 AntigravityGlass.ipa \
+              --title "Antigravity Glass v2.1.0 — Full-Screen Native Scaling & UI Polish" \
+              --notes "Native edge-to-edge full-screen scaling via LaunchScreen.storyboard, refined iOS 26 Liquid Glass optical styling, clean 3-slot header, streamlined welcome screen, and razor-sharp micro-dot cumulus clouds. Unsigned sideloadable .ipa for Sideloadly or SideStore."
           fi

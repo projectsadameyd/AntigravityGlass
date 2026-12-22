@@ -15,25 +15,14 @@ struct LiquidGlassModifier<S: InsettableShape>: ViewModifier {
         if #available(iOS 26.0, *) {
             content
                 .glassEffect(
-                    .regular.tint(tint.opacity(0.08 + clamped * 0.14)).interactive(interactive),
+                    .regular.tint(tint.opacity(0.06 + clamped * 0.10)).interactive(interactive),
                     in: shape
                 )
                 .overlay(
                     shape
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.22 * (0.65 + clamped * 0.35)),
-                                    Color.white.opacity(0.10),
-                                    tint.opacity(0.20)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.75
-                        )
+                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
                 )
-                .shadow(color: Color.black.opacity(0.32), radius: 18, x: 0, y: 10)
+                .shadow(color: Color.black.opacity(0.22), radius: 10, x: 0, y: 4)
         } else {
             fallbackGlass(content: content, clamped: clamped, slateBase: slateBase, slateElevated: slateElevated)
         }

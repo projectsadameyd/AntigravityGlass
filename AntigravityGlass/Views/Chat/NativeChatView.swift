@@ -15,7 +15,6 @@ struct NativeChatView: View {
         let id: String
         let icon: String
         let title: String
-        let subtitle: String
         let prompt: String
     }
 
@@ -23,29 +22,25 @@ struct NativeChatView: View {
         QuickPrompt(
             id: "agents",
             icon: "cpu.fill",
-            title: "Check Agents",
-            subtitle: "Summarize active runs",
+            title: "Check agents",
             prompt: "Summarize the status of my active Antigravity agents and any pending approvals."
         ),
         QuickPrompt(
             id: "diff",
             icon: "chevron.left.forwardslash.chevron.right",
-            title: "Review Diff",
-            subtitle: "Spot bugs & risks",
+            title: "Review diff",
             prompt: "Review the latest code changes and highlight any potential bugs or edge cases."
         ),
         QuickPrompt(
             id: "plan",
             icon: "sparkles",
-            title: "Plan Feature",
-            subtitle: "Architect cleanly",
+            title: "Plan feature",
             prompt: "Help me design a clean step-by-step implementation plan for my next feature."
         ),
         QuickPrompt(
             id: "debug",
             icon: "wrench.and.screwdriver.fill",
-            title: "Fix Issue",
-            subtitle: "Diagnose & patch",
+            title: "Fix build",
             prompt: "Help me diagnose and fix the latest failing test or build error."
         )
     ]
@@ -56,13 +51,19 @@ struct NativeChatView: View {
                 .padding(.top, 6)
                 .padding(.bottom, 6)
 
-            ScrollViewReader { proxy in
-                ScrollView {
-                    if webController.messages.isEmpty {
-                        emptyWelcomeView
-                            .padding(.top, 28)
-                            .padding(.bottom, 24)
-                    } else {
+            if webController.messages.isEmpty {
+                emptyWelcomeView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        isComposerFocused.wrappedValue = false
+                    }
+
+                quickPromptStrip
+                    .padding(.bottom, 10)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
                         LazyVStack(spacing: 14) {
                             ForEach(webController.messages) { msg in
                                 ChatMessageBubble(
@@ -87,16 +88,16 @@ struct NativeChatView: View {
                         }
                         .padding(.top, 10)
                     }
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .onTapGesture {
-                    isComposerFocused.wrappedValue = false
-                }
-                .onChange(of: webController.messages.count) { _, _ in
-                    scrollToBottom(proxy: proxy)
-                }
-                .onChange(of: webController.messages.last?.text) { _, _ in
-                    scrollToBottom(proxy: proxy)
+                    .scrollDismissesKeyboard(.interactively)
+                    .onTapGesture {
+                        isComposerFocused.wrappedValue = false
+                    }
+                    .onChange(of: webController.messages.count) { _, _ in
+                        scrollToBottom(proxy: proxy)
+                    }
+                    .onChange(of: webController.messages.last?.text) { _, _ in
+                        scrollToBottom(proxy: proxy)
+                    }
                 }
             }
 
@@ -112,21 +113,23 @@ struct NativeChatView: View {
                     webController.stopGenerating()
                 }
             )
-            .padding(.bottom, isComposerFocused.wrappedValue ? 10 : 80)
+            .padding(.bottom, isComposerFocused.wrappedValue ? 8 : 78)
             .animation(.spring(response: 0.30, dampingFraction: 0.85), value: isComposerFocused.wrappedValue)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// Clean 3-slot Apple HIG iOS 26 header (fits cleanly with generous breathing room on all iPhones).
     private var nativeHeader: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
             Button {
                 HapticManager.impact(.light, enabled: settings.hapticsEnabled)
                 onOpenDrawer()
             } label: {
                 Image(systemName: "sidebar.left")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 38, height: 38)
                     .liquidGlass(
                         tint: settings.accentColor,
                         intensity: settings.glassIntensity,
@@ -136,44 +139,25 @@ struct NativeChatView: View {
             }
             .accessibilityLabel("Conversations")
 
-            HStack(spacing: 6) {
-                Image("AntigravityLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 18, height: 18)
+            Spacer(minLength: 8)
 
-                Text(webController.activeConversationTitle)
-                    .font(.system(size: 13, weight: .semibold, design: settings.fontDesign))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-
-                Circle()
-                    .fill(statusDotColor)
-                    .frame(width: 6.5, height: 6.5)
-            }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 8)
-            .liquidGlass(
-                tint: settings.accentColor,
-                intensity: settings.glassIntensity,
-                in: Capsule(),
-                interactive: false
-            )
-
-            Spacer(minLength: 4)
-
-            ModelSelectorPill(settings: settings) { model in
+            ModelSelectorPill(
+                settings: settings,
+                statusColor: statusDotColor
+            ) { model in
                 webController.applyModelSelection(model)
             }
+
+            Spacer(minLength: 8)
 
             Button {
                 HapticManager.impact(.light, enabled: settings.hapticsEnabled)
                 webController.startNewChat()
             } label: {
                 Image(systemName: "square.and.pencil")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 38, height: 38)
                     .liquidGlass(
                         tint: settings.accentColor,
                         intensity: settings.glassIntensity,
@@ -183,51 +167,83 @@ struct NativeChatView: View {
             }
             .accessibilityLabel("New Chat")
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
     }
 
     private var emptyWelcomeView: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    Color(red: 0.192, green: 0.529, blue: 0.988).opacity(0.28),
-                                    Color.clear
-                                ],
-                                center: .center,
-                                startRadius: 6,
-                                endRadius: 58
-                            )
-                        )
-                        .frame(width: 112, height: 112)
+        VStack(spacing: 16) {
+            Spacer(minLength: 16)
 
-                    Image("AntigravityLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 72, height: 72)
-                        .shadow(color: Color.black.opacity(0.42), radius: 14, x: 0, y: 8)
-                }
+            Image("AntigravityLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
 
-                VStack(spacing: 4) {
-                    Text("Antigravity")
-                        .font(.system(size: 28, weight: .bold, design: settings.fontDesign))
-                        .foregroundStyle(.white)
+            VStack(spacing: 5) {
+                Text("Antigravity")
+                    .font(.system(size: 26, weight: .bold, design: settings.fontDesign))
+                    .foregroundStyle(.white)
 
-                    Text("Native Liquid Glass Workspace")
-                        .font(.system(size: 14, weight: .medium, design: settings.fontDesign))
-                        .foregroundStyle(Color.white.opacity(0.62))
-                }
+                Text("How can I help today?")
+                    .font(.system(size: 15, weight: .regular, design: settings.fontDesign))
+                    .foregroundStyle(Color.white.opacity(0.54))
             }
 
             if !webController.isSignedIn {
-                connectAccountCard
-                    .padding(.horizontal, 16)
+                HStack(spacing: 10) {
+                    Button {
+                        HapticManager.impact(.medium, enabled: settings.hapticsEnabled)
+                        webController.openSignIn()
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "person.badge.key.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("Sign in with Google")
+                                .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .liquidGlass(
+                            tint: settings.accentColor,
+                            intensity: max(0.75, settings.glassIntensity),
+                            in: Capsule(),
+                            interactive: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        HapticManager.impact(.light, enabled: settings.hapticsEnabled)
+                        onOpenRemote()
+                    } label: {
+                        Image(systemName: "macbook.and.iphone")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.84))
+                            .frame(width: 38, height: 38)
+                            .liquidGlass(
+                                tint: settings.accentColor,
+                                intensity: settings.glassIntensity * 0.85,
+                                in: Circle(),
+                                interactive: true
+                            )
+                    }
+                    .accessibilityLabel("Open Remote Portal")
+                }
+                .padding(.top, 6)
             }
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            Spacer(minLength: 24)
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private var quickPromptStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
                 ForEach(quickPrompts) { item in
                     Button {
                         HapticManager.impact(.soft, enabled: settings.hapticsEnabled)
@@ -237,26 +253,22 @@ struct NativeChatView: View {
                             model: settings.selectedModel
                         )
                     } label: {
-                        VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
                             Image(systemName: item.icon)
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(settings.accentHighlightColor)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title)
-                                    .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
-                                    .foregroundStyle(.white)
-                                Text(item.subtitle)
-                                    .font(.system(size: 11.5, design: settings.fontDesign))
-                                    .foregroundStyle(Color.white.opacity(0.58))
-                            }
+                            Text(item.title)
+                                .font(.system(size: 13, weight: .medium, design: settings.fontDesign))
+                                .foregroundStyle(Color.white.opacity(0.92))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
                         .liquidGlass(
                             tint: settings.accentColor,
-                            intensity: settings.glassIntensity * 0.85,
-                            in: RoundedRectangle(cornerRadius: 18, style: .continuous),
+                            intensity: settings.glassIntensity * 0.82,
+                            in: Capsule(),
                             interactive: true
                         )
                     }
@@ -267,74 +279,16 @@ struct NativeChatView: View {
         }
     }
 
-    private var connectAccountCard: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: "person.badge.key.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(settings.accentHighlightColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Connect Google Account")
-                        .font(.system(size: 15, weight: .semibold, design: settings.fontDesign))
-                        .foregroundStyle(.white)
-                    Text("Sign in once to sync live agents & chats")
-                        .font(.system(size: 12, design: settings.fontDesign))
-                        .foregroundStyle(Color.white.opacity(0.62))
-                }
-                Spacer()
-            }
-
-            HStack(spacing: 10) {
-                Button {
-                    HapticManager.impact(.medium, enabled: settings.hapticsEnabled)
-                    webController.openSignIn()
-                } label: {
-                    Text("Sign in with Google")
-                        .font(.system(size: 14, weight: .semibold, design: settings.fontDesign))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(Capsule().fill(settings.accentColor))
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    HapticManager.impact(.light, enabled: settings.hapticsEnabled)
-                    onOpenRemote()
-                } label: {
-                    Text("Remote")
-                        .font(.system(size: 13, weight: .semibold, design: settings.fontDesign))
-                        .foregroundStyle(Color.white.opacity(0.88))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(
-                            Capsule()
-                                .fill(Color.white.opacity(0.10))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
-                        )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(14)
-        .liquidGlass(
-            tint: settings.accentColor,
-            intensity: settings.glassIntensity,
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous),
-            interactive: false
-        )
-    }
-
     private var statusDotColor: Color {
         switch webController.connectionState {
         case .connected:
-            return Color.green.opacity(0.9)
+            return Color.green.opacity(0.92)
         case .connecting:
             return settings.accentHighlightColor
         case .needsSignIn:
-            return Color.orange.opacity(0.9)
+            return Color.orange.opacity(0.92)
         case .offline:
-            return Color.red.opacity(0.9)
+            return Color.red.opacity(0.92)
         }
     }
 
